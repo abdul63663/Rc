@@ -1,0 +1,1874 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>No Claim Declaration — United Fidelity Insurance Company</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+  :root{
+    --ink:#111111;
+    --line:#000000;
+    --muted:#555555;
+    --accent:#1B4B8F;
+    --paper:#e9e9e9;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:var(--paper);
+    font-family:Arial, Helvetica, sans-serif;
+    color:var(--ink);
+    padding:30px 16px 60px;
+  }
+
+  .layout{
+    max-width:1040px;
+    margin:0 auto;
+    display:flex;
+    gap:24px;
+    align-items:flex-start;
+  }
+
+  .main-col{flex:1; min-width:0;}
+  .side-col{width:260px; flex:none;}
+
+  /* ---- Book flip: Page 1 shows by default; a small tab flips to Page 2 ---- */
+  .book{
+    position:relative;
+    perspective:2200px;
+    display:grid;
+  }
+  .book-page{
+    grid-row:1;
+    grid-column:1;
+    background:#ffffff;
+    padding:48px 56px;
+    box-shadow:0 1px 3px rgba(0,0,0,0.15), 0 10px 30px rgba(0,0,0,0.12);
+    font-size:13px;
+    line-height:1.55;
+    backface-visibility:hidden;
+    transition:transform 0.65s cubic-bezier(.4,.2,.2,1);
+    transform-style:preserve-3d;
+    min-height:100%;
+  }
+  #printArea{
+    position:relative;
+    transform:rotateY(0deg);
+    z-index:2;
+    pointer-events:auto;
+  }
+  #printArea2.book-page{
+    transform:rotateY(-180deg);
+    z-index:1;
+    pointer-events:none;
+  }
+  .book.flipped #printArea{
+    transform:rotateY(180deg);
+    pointer-events:none;
+  }
+  .book.flipped #printArea2.book-page{
+    transform:rotateY(0deg);
+    pointer-events:auto;
+  }
+  /* Momentarily disables the flip animation while we snapshot both pages for PDF export */
+  .book.no-anim .book-page{transition:none !important;}
+
+  /* Small page tabs sticking out at the edge, like a book bookmark */
+  .page-tab{
+    position:absolute;
+    top:50%;
+    transform:translateY(-50%);
+    background:var(--accent);
+    color:#fff;
+    border:none;
+    font-family:Arial, Helvetica, sans-serif;
+    font-size:11px;
+    font-weight:bold;
+    letter-spacing:0.3px;
+    padding:12px 7px;
+    cursor:pointer;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap:4px;
+    box-shadow:0 2px 8px rgba(0,0,0,0.25);
+    z-index:5;
+  }
+  .page-tab:hover{background:#123a70;}
+  .page-tab-right{right:-34px; border-radius:0 5px 5px 0;}
+  .page-tab-left{left:-34px; border-radius:5px 0 0 5px;}
+  .page-tab .page-tab-arrow{font-size:15px; line-height:1;}
+
+  /* ============================================================
+     Page 2 — AIMS Premium Calculator (Excel Style), added block only
+     ============================================================ */
+  .aims-calc{font-family:Arial, Helvetica, sans-serif; color:#1a1a1a;}
+  .aims-header{display:flex; align-items:flex-start; justify-content:space-between; gap:12px;}
+  .aims-welcome{color:#22c55e; font-weight:bold; font-size:12px; letter-spacing:0.5px; text-transform:uppercase; margin:0 0 4px; display:flex; align-items:center; gap:6px;}
+  .aims-title{margin:0; font-size:23px; font-weight:800; color:#111;}
+  .aims-badge{width:30px; height:30px; border-radius:50%; flex:none; margin-top:2px;
+    background:conic-gradient(#f4c542 0deg 180deg, #6b3fa0 180deg 360deg);}
+  .aims-divider{height:2px; background:#8fd19e; margin:14px 0 24px; border-radius:2px;}
+  .aims-subhead{font-size:15px; font-weight:bold; margin:0 0 14px;}
+
+  .aims-grid{display:grid; grid-template-columns:repeat(6, 1fr); gap:12px; margin-bottom:22px;}
+  .aims-col-label{font-size:10.5px; font-weight:bold; color:#888; text-transform:uppercase; text-align:center;
+    background:#f4f5f7; border-radius:6px 6px 0 0; padding:10px 6px; letter-spacing:0.4px;}
+  .aims-input{width:100%; box-sizing:border-box; text-align:center; font-size:16px; font-weight:bold;
+    padding:12px 6px; border-radius:0 0 6px 6px; border:1.5px solid #e2e4e8; border-top:none;
+    font-family:Arial, Helvetica, sans-serif; background:#fff;}
+  .aims-input-editable{border-color:#22c55e;}
+  .aims-input-editable:focus{outline:none; border-color:#16a34a; box-shadow:0 0 0 2px rgba(34,197,94,0.15);}
+  .aims-input-readonly{color:#111; cursor:default;}
+
+  .aims-btn-row{display:flex; gap:12px; margin-bottom:6px; flex-wrap:wrap;}
+  .aims-btn{flex:1; min-width:150px; border:none; border-radius:8px; padding:13px 16px; font-size:13.5px;
+    font-weight:bold; color:#fff; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:8px;}
+  .aims-btn:disabled{opacity:0.6; cursor:default;}
+  .aims-btn-blue{background:#2563eb;}
+  .aims-btn-blue:hover{background:#1d4ed8;}
+  .aims-btn-green{background:#22a55e;}
+  .aims-btn-green:hover{background:#188a4d;}
+  .aims-btn-red{background:#dc3545;}
+  .aims-btn-red:hover{background:#bb2d3b;}
+  .aims-calc-status{font-size:11.5px; color:var(--muted); min-height:16px; margin:8px 0 4px;}
+
+  .aims-hr-dashed{border-top:2px dashed #ddd; margin:26px 0 22px;}
+
+  .aims-search-wrap{position:relative; margin-bottom:16px;}
+  .aims-search-icon{position:absolute; left:16px; top:50%; transform:translateY(-50%); font-size:13px; color:#888;}
+  .aims-search{width:100%; box-sizing:border-box; border:1px solid #e2e4e8; border-radius:999px;
+    padding:13px 16px 13px 40px; font-size:13px; font-family:Arial, Helvetica, sans-serif;}
+  .aims-search:focus{outline:none; border-color:var(--accent);}
+
+  .aims-history-wrap{border:1px solid #eee; border-radius:8px; overflow:hidden;}
+  .aims-history-table{width:100%; border-collapse:collapse; font-size:13px;}
+  .aims-history-table thead th{background:#f4f5f7; text-align:left; padding:12px 16px; font-weight:bold; color:#333; border-bottom:1px solid #eee;}
+  .aims-history-table td{padding:10px 16px; border-bottom:1px solid #f2f2f2;}
+  .aims-history-table tbody tr:last-child td{border-bottom:none;}
+  .aims-history-empty td{color:#999; font-style:italic; text-align:center;}
+  .aims-history-table tbody tr.aims-match{background:#f0fdf4;}
+
+  @media (max-width:760px){
+    .aims-grid{grid-template-columns:repeat(3, 1fr);}
+  }
+  @media (max-width:480px){
+    .aims-grid{grid-template-columns:repeat(2, 1fr);}
+    .aims-title{font-size:19px;}
+  }
+
+
+
+  .top-row{
+    display:flex;
+    justify-content:space-between;
+    align-items:flex-start;
+    margin-bottom:22px;
+    font-weight:bold;
+    font-size:12.5px;
+  }
+  .top-row .date-field{font-weight:bold;}
+  .top-row .date-field input{
+    border:none;border-bottom:1px solid var(--line);
+    font-family:Arial, Helvetica, sans-serif;
+    font-size:12.5px;font-weight:normal;line-height:1.4;
+    width:130px;padding:3px 4px;
+  }
+  .top-row .date-field input:focus{outline:none;border-bottom:1px solid var(--accent);}
+
+  .subject{font-weight:bold; margin:0 0 22px;}
+
+  h3{font-size:13px; margin:0 0 8px; font-weight:bold;}
+
+  table{width:100%; border-collapse:collapse; margin-bottom:20px;}
+  table td{border:1px solid var(--line); padding:7px 10px; font-size:13px; vertical-align:middle;}
+  table td.label{width:38%; background:#f4f4f4; font-weight:normal;}
+  table td.value{width:62%;}
+  table td.value input{width:100%; border:none; font-family:Arial, Helvetica, sans-serif; font-size:13px; line-height:1.4; padding:3px 2px; background:transparent;}
+  table td.value input:focus{outline:none; background:#fbfbfb;}
+
+  .period-cell{display:flex; align-items:center; gap:6px; flex-wrap:wrap;}
+  .period-cell span{font-weight:bold; font-size:12px;}
+  .period-cell input{border:none; border-bottom:1px solid var(--line); flex:1; min-width:90px; font-size:13px; line-height:1.4; padding:4px;}
+  .period-cell input:focus{outline:none; border-bottom:1px solid var(--accent);}
+
+  .declare-text{margin:0 0 12px; font-size:13px;}
+
+  .checkbox-list{margin:0 0 20px;}
+  .checkbox-row{display:flex; align-items:center; gap:10px; border:1px solid var(--line); padding:8px 12px; margin-bottom:-1px; font-size:13px;}
+  .checkbox-row input{width:14px; height:14px;}
+
+  .agree-text{font-size:13px; margin:0 0 8px;}
+  ol.actions{margin:0 0 26px; padding-left:20px; font-size:13px;}
+  ol.actions li{margin-bottom:4px;}
+
+  .sig-block{margin-top:46px;}
+
+  /* Document-side signature display: plain line (typed) or an image (drawn/uploaded/camera) */
+  .sig-line{border-bottom:1px solid var(--line); width:280px; height:44px; display:flex; align-items:flex-end;}
+  .sig-line input{width:100%; border:none; font-family:'Segoe Script','Brush Script MT', cursive; font-size:18px; line-height:1.6; padding:0 4px 6px; background:transparent;}
+  .sig-line input:focus{outline:none;}
+  .sig-label{font-weight:bold; font-size:13px; margin-top:10px;}
+  #sigImageDisplay{display:none; max-height:70px; max-width:280px; border-bottom:1px solid var(--line); padding-bottom:4px;}
+
+  .sig-create-link{
+    background:none; border:none; color:var(--accent);
+    font-family:Arial, Helvetica, sans-serif;
+    font-size:11px; cursor:pointer; padding:0; margin-top:8px;
+    text-decoration:underline; display:inline-block;
+  }
+  .sig-timestamp{font-size:10.5px; color:var(--muted); display:block; margin-top:6px;}
+
+  /* ---- Create Signature modal ---- */
+  .sigmodal-overlay{
+    display:none; position:fixed; inset:0; background:rgba(20,20,20,0.55);
+    z-index:1100; align-items:center; justify-content:center; padding:20px;
+  }
+  .sigmodal-overlay.open{display:flex;}
+  .sigmodal-card{
+    background:#fff; width:100%; max-width:420px; border-radius:8px;
+    box-shadow:0 20px 60px rgba(0,0,0,0.35);
+    font-family:Arial, Helvetica, sans-serif;
+    overflow:hidden;
+  }
+  .sigmodal-header{
+    display:flex; align-items:center; justify-content:space-between;
+    padding:16px 20px; border-bottom:1px solid #eee;
+  }
+  .sigmodal-header span{font-weight:bold; font-size:13px; letter-spacing:0.5px; color:var(--ink);}
+  .sigmodal-header button{background:none; border:none; font-size:18px; color:#999; cursor:pointer; line-height:1;}
+  .sigmodal-header button:hover{color:#333;}
+
+  .sigmodal-tabs{display:flex; border-bottom:1px solid #eee;}
+  .sigmodal-tab{
+    flex:1; background:none; border:none; padding:14px 6px;
+    font-size:12px; color:#777; cursor:pointer;
+    display:flex; flex-direction:column; align-items:center; gap:4px;
+    border-bottom:2px solid transparent;
+  }
+  .sigmodal-tab .tab-icon{font-size:15px;}
+  .sigmodal-tab.active{color:var(--accent); border-bottom-color:var(--accent); font-weight:bold;}
+
+  .sigmodal-body{padding:26px 22px 6px; min-height:150px;}
+  .sigmodal-pane{display:none;}
+  .sigmodal-pane.active{display:block;}
+
+  .sigmodal-pane input[type="text"]{
+    width:100%; border:1px solid #ddd; border-radius:4px;
+    padding:14px 12px; font-size:15px; font-family:'Segoe Script','Brush Script MT', cursive;
+    text-align:center; box-sizing:border-box;
+  }
+  .sigmodal-pane input[type="text"]:focus{outline:none; border-color:var(--accent);}
+
+  .sigmodal-canvas-wrap{border:1px solid #ddd; border-radius:4px; position:relative; background:#fefefe;}
+  .sigmodal-canvas-wrap canvas{display:block; width:100%; height:130px; touch-action:none; cursor:crosshair;}
+  .sigmodal-pad-hint{position:absolute; bottom:8px; left:12px; font-size:11px; color:#bbb; font-style:italic; pointer-events:none;}
+  .sigmodal-clear{margin-top:8px; background:none; border:none; color:var(--muted); font-size:11px; text-decoration:underline; cursor:pointer; padding:0;}
+
+  .sigmodal-file-drop{
+    border:1.5px dashed #ccc; border-radius:4px; min-height:120px;
+    display:flex; align-items:center; justify-content:center; position:relative;
+    text-align:center; color:var(--muted); font-size:12px; overflow:hidden; cursor:pointer;
+  }
+  .sigmodal-file-drop:hover{border-color:var(--accent);}
+  .sigmodal-file-drop input[type="file"]{position:absolute; inset:0; opacity:0; cursor:pointer;}
+  .sigmodal-file-drop img{max-width:100%; max-height:120px; display:none;}
+
+  .sigmodal-dots{display:flex; justify-content:center; gap:6px; padding:18px 0 6px;}
+  .sigmodal-dot{width:6px; height:6px; border-radius:50%; background:#e0e0e0;}
+  .sigmodal-dot.active{width:18px; border-radius:4px; background:var(--accent);}
+
+  .sigmodal-disclaimer{
+    text-align:center; font-size:11px; color:#999; padding:0 24px; margin:4px 0 18px; line-height:1.5;
+  }
+
+  .sigmodal-footer{padding:0 22px 22px;}
+  .sigmodal-save{
+    width:100%; background:#2FA86B; color:#fff; border:none; border-radius:4px;
+    padding:13px; font-size:13px; font-weight:bold; letter-spacing:0.5px; cursor:pointer;
+  }
+  .sigmodal-save:hover{background:#268F5A;}
+
+  .docfill-drop{
+    border:1.5px dashed #ccc; border-radius:4px; padding:14px 10px;
+    text-align:center; font-size:11.5px; color:var(--muted);
+    cursor:pointer; margin-bottom:10px; position:relative;
+  }
+  .docfill-drop:hover{border-color:var(--accent);}
+  .docfill-drop.drag{border-color:var(--accent); background:#f4f8ff;}
+  .docfill-drop input[type="file"]{position:absolute; inset:0; opacity:0; cursor:pointer;}
+  .docfill-or{font-size:10.5px; color:#bbb; text-align:center; margin:6px 0;}
+  .docfill-paste{
+    width:100%; min-height:54px; border:1px solid #ddd; border-radius:4px;
+    font-family:Arial, Helvetica, sans-serif; font-size:12px; padding:8px;
+    resize:vertical; box-sizing:border-box; margin-bottom:8px;
+  }
+  .docfill-btn{
+    width:100%; background:var(--accent); color:#fff; border:none; border-radius:4px;
+    padding:9px; font-size:12px; font-weight:bold; cursor:pointer;
+  }
+  .docfill-btn:hover{background:#153a70;}
+  .docfill-btn:disabled{background:#aab8ca; cursor:not-allowed;}
+  .docfill-status{font-size:11px; margin-top:8px; color:var(--muted); line-height:1.5;}
+  .docfill-questions{
+    margin-top:8px; padding:8px 10px; background:#fff8e6; border:1px solid #f0dca0;
+    border-radius:4px; font-size:11px; color:#7a5c00; line-height:1.5;
+  }
+  .docfill-questions strong{display:block; margin-bottom:4px;}
+  .side-box{
+    background:#fff;
+    border:1px solid #ddd;
+    padding:16px;
+    margin-bottom:16px;
+  }
+  .side-box h4{
+    margin:0 0 12px;
+    font-size:12px;
+    text-transform:uppercase;
+    letter-spacing:0.5px;
+    color:var(--muted);
+    border-bottom:1px solid #eee;
+    padding-bottom:8px;
+  }
+
+  /* ---- Login gate ---- */
+  .login-gate{
+    position:fixed; inset:0; background:#1c2430;
+    z-index:2000; display:flex; align-items:center; justify-content:center;
+    padding:20px;
+  }
+  .login-gate.hidden{display:none;}
+  .login-card{
+    background:#fff; width:100%; max-width:340px; border-radius:8px;
+    box-shadow:0 20px 60px rgba(0,0,0,0.4);
+    padding:28px 26px 24px;
+    font-family:Arial, Helvetica, sans-serif;
+  }
+  .login-card h2{margin:0 0 4px; font-size:16px; color:var(--ink);}
+  .login-company{
+    font-size:11.5px; font-weight:bold; letter-spacing:0.4px; color:var(--accent);
+    text-transform:uppercase; margin:0 0 12px;
+  }
+  .login-card p.login-sub{margin:0 0 20px; font-size:12px; color:var(--muted);}
+  .login-field{margin-bottom:14px;}
+  .login-field label{display:block; font-size:11.5px; color:var(--muted); margin-bottom:5px;}
+  .login-field input{
+    width:100%; box-sizing:border-box; border:1px solid #ccc; border-radius:4px;
+    padding:10px 12px; font-size:13.5px; font-family:Arial, Helvetica, sans-serif;
+  }
+  .login-field input:focus{outline:none; border-color:var(--accent);}
+  .login-btn{
+    width:100%; background:var(--accent); color:#fff; border:none; border-radius:4px;
+    padding:11px; font-size:13.5px; font-weight:bold; cursor:pointer; margin-top:4px;
+  }
+  .login-btn:hover{background:#123a70;}
+  .login-error{
+    min-height:16px; font-size:12px; color:#A13D2B; margin-top:10px; text-align:center;
+  }
+  .app-content{display:none;}
+  .app-content.unlocked{display:block;}
+
+  .lookup-line{display:flex; flex-direction:column; gap:8px;}
+  .lookup-line input{border:1px dashed #999; padding:8px; font-family:Arial, Helvetica, sans-serif; font-size:12.5px;}
+  .lookup-line button{
+    border:1px solid var(--accent); background:#fff; color:var(--accent);
+    font-size:12px; font-weight:bold; padding:8px 10px; cursor:pointer;
+  }
+  .lookup-line button:hover{background:var(--accent); color:#fff;}
+  .lookup-status{font-size:11px; color:var(--muted); margin-top:8px; min-height:14px;}
+
+  .paid-check{display:flex; align-items:center; gap:8px; font-weight:bold; font-size:13px; margin-bottom:10px;}
+  .paid-check input{width:16px; height:16px;}
+  .paid-field{margin-bottom:10px;}
+  .paid-field label{display:block; font-size:10.5px; color:var(--muted); margin-bottom:3px;}
+  .paid-field input{width:100%; border:none; border-bottom:1px solid #ccc; font-family:Arial, Helvetica, sans-serif; font-size:12.5px; padding:5px 2px; background:transparent;}
+  .paid-field input:focus{outline:none; border-bottom:1px solid var(--accent);}
+
+  .config-toggle button{
+    background:none; border:none; color:var(--accent);
+    font-size:11.5px; cursor:pointer; text-decoration:underline; padding:0;
+  }
+  .config-drawer{display:none; background:#222; color:#eee; font-size:11.5px; padding:12px 14px; margin-top:10px; font-family:'Courier New', monospace;}
+  .config-drawer.open{display:block;}
+  .config-drawer .row{margin-bottom:8px;}
+  .config-drawer label{display:block; color:#aaa; margin-bottom:3px; font-size:11px;}
+  .config-drawer input{width:100%; background:#333; border:1px solid #555; color:#fff; padding:6px 8px; font-family:inherit; font-size:11.5px;}
+  .config-drawer p{color:#aaa; margin:8px 0 0; line-height:1.6; font-size:10.5px;}
+
+  .saved-hint{font-size:10.5px; color:var(--muted); line-height:1.5; margin:0 0 10px;}
+  .saved-list{max-height:220px; overflow-y:auto; margin-bottom:10px;}
+  .saved-empty{font-size:11px; color:#999; font-style:italic; padding:4px 0;}
+  .saved-item{
+    display:flex; align-items:center; justify-content:space-between; gap:8px;
+    border:1px solid #eee; border-radius:4px; padding:8px 10px; margin-bottom:6px;
+  }
+  .saved-item-info{min-width:0;}
+  .saved-item-name{font-size:12px; font-weight:bold; color:var(--ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  .saved-item-date{font-size:10.5px; color:var(--muted);}
+  .saved-item-open{
+    flex:none; background:none; border:1px solid var(--accent); color:var(--accent);
+    font-size:11px; font-weight:bold; padding:5px 8px; border-radius:3px; cursor:pointer;
+  }
+  .saved-item-open:hover{background:var(--accent); color:#fff;}
+  .saved-clear{
+    background:none; border:none; color:#A13D2B;
+    font-size:11px; text-decoration:underline; cursor:pointer; padding:0;
+  }
+
+  .last-line{
+    max-width:1040px;
+    margin:16px auto 0;
+    display:flex;
+    justify-content:flex-end;
+    align-items:center;
+    gap:10px;
+  }
+  .download-status{font-size:11.5px; color:var(--muted);}
+  .download-btn{
+    background:var(--accent); color:#fff; border:none;
+    font-size:14px; font-weight:bold; padding:13px 26px; cursor:pointer;
+    display:flex; align-items:center; gap:8px;
+  }
+  .download-btn:hover{background:#123a70;}
+  .download-btn:disabled{opacity:0.6; cursor:default;}
+
+  @media (max-width:900px){
+    .layout{flex-direction:column;}
+    .side-col{width:100%;}
+  }
+  @media (max-width:640px){
+    /* Keep the flip tabs from spilling off-screen on narrow viewports */
+    .page-tab-right{right:0; border-radius:5px 0 0 5px;}
+    .page-tab-left{left:0; border-radius:0 5px 5px 0;}
+  }
+  @media (max-width:600px){
+    .book-page{padding:28px 20px;}
+    .top-row{flex-direction:column; gap:10px;}
+  }
+
+  /* ============================================================
+     Password Update — added block only, nothing above this
+     line was changed.
+     ============================================================ */
+  .pw-field{margin-bottom:10px;}
+  .pw-field label{display:block; font-size:10.5px; color:var(--muted); margin-bottom:4px;}
+  .pw-field input{
+    width:100%; box-sizing:border-box; border:1px solid #ccc; border-radius:4px;
+    padding:8px 10px; font-size:12.5px; font-family:Arial, Helvetica, sans-serif;
+  }
+  .pw-field input:focus{outline:none; border-color:var(--accent);}
+
+  .pw-rules{
+    list-style:none; margin:2px 0 12px; padding:0; font-size:10.5px; color:var(--muted); line-height:1.7;
+  }
+  .pw-rules li{display:flex; align-items:center; gap:6px;}
+  .pw-rules li .chk{
+    width:13px; height:13px; border-radius:50%; border:1px solid #ccc; flex:none;
+    display:flex; align-items:center; justify-content:center; font-size:9px; color:transparent;
+  }
+  .pw-rules li.met{color:#2FA86B;}
+  .pw-rules li.met .chk{background:#2FA86B; border-color:#2FA86B; color:#fff;}
+
+  .pw-btn{
+    width:100%; background:var(--accent); color:#fff; border:none; border-radius:4px;
+    padding:10px; font-size:12.5px; font-weight:bold; cursor:pointer;
+  }
+  .pw-btn:hover{background:#123a70;}
+  .pw-btn:disabled{opacity:0.55; cursor:default;}
+
+  .pw-status{font-size:11px; margin-top:10px; min-height:14px;}
+  .pw-status.ok{color:#2FA86B;}
+  .pw-status.err{color:#A13D2B;}
+
+  /* Collapsed line / verify step / expanded form toggle */
+  .pw-collapsed-line{
+    display:flex; align-items:center; justify-content:space-between; gap:8px;
+    width:100%; background:none; border:none; padding:2px 0;
+    font-size:12px; font-weight:bold; color:var(--ink); cursor:pointer; text-align:left;
+  }
+  .pw-collapsed-line .chev{color:var(--muted); font-size:11px;}
+  .pw-collapsed-line:hover{color:var(--accent);}
+
+  .pw-section{display:none;}
+  .pw-section.open{display:block;}
+
+  .pw-verify-row{display:flex; gap:6px; margin-top:10px;}
+  .pw-verify-row input{
+    flex:1; border:1px solid #ccc; border-radius:4px; padding:8px 10px;
+    font-size:12.5px; font-family:Arial, Helvetica, sans-serif;
+  }
+  .pw-verify-row input:focus{outline:none; border-color:var(--accent);}
+  .pw-verify-row button{
+    background:var(--accent); color:#fff; border:none; border-radius:4px;
+    padding:8px 12px; font-size:12px; font-weight:bold; cursor:pointer; flex:none;
+  }
+  .pw-verify-row button:hover{background:#123a70;}
+
+  .pw-link{
+    background:none; border:none; color:var(--muted); font-size:10.5px;
+    text-decoration:underline; cursor:pointer; padding:0; margin-top:10px; display:inline-block;
+  }
+  .pw-link:hover{color:var(--accent);}
+</style>
+</head>
+<body>
+
+<!-- Login gate: nothing below is shown until the correct password is entered -->
+<div class="login-gate" id="loginGate">
+  <div class="login-card">
+    <div class="login-company">United Fidelity Insurance Company</div>
+    <h2>Sign in</h2>
+    <p class="login-sub">Enter the password to continue.</p>
+    <div class="login-field">
+      <label for="loginPass">Password</label>
+      <input type="password" id="loginPass" autocomplete="current-password">
+    </div>
+    <button type="button" class="login-btn" id="loginBtn">Login</button>
+    <div class="login-error" id="loginError"></div>
+  </div>
+</div>
+
+<div class="app-content" id="appContent">
+<div class="layout">
+  <div class="main-col">
+    <div class="book" id="bookWrap">
+    <div id="printArea" class="book-page">
+      <div class="top-row">
+        <div>To: M/s UNITED FIDELITY INSURANCE COMPANY</div>
+        <div class="date-field">DATE : <input type="date" id="docDate"></div>
+      </div>
+
+      <p class="subject">Subject: No Claim Representation</p>
+
+      <h3>Vehicle details:</h3>
+      <table>
+        <tr><td class="label">Make</td><td class="value"><input type="text" id="make"></td></tr>
+        <tr><td class="label">Model</td><td class="value"><input type="text" id="model"></td></tr>
+        <tr><td class="label">Year of manufacture</td><td class="value"><input type="text" id="year"></td></tr>
+        <tr><td class="label">Chassis number</td><td class="value"><input type="text" id="chassis"></td></tr>
+      </table>
+
+      <h3>Insurance policy details:</h3>
+      <table>
+        <tr><td class="label">1. Insured Name</td><td class="value"><input type="text" id="insuredName"></td></tr>
+        <tr><td class="label">2. Previous Insurance company</td><td class="value"><input type="text" id="prevInsurer" list="prevInsurerList" autocomplete="off">
+          <datalist id="prevInsurerList">
+            <option value="Al Methaq Takaful Insurance Company">
+            <option value="Orient Insurance">
+            <option value="AXA Insurance Gulf">
+            <option value="RSA Insurance">
+            <option value="Sukoon Insurance (Oman Insurance)">
+            <option value="Dubai Insurance Company">
+            <option value="National General Insurance">
+            <option value="Al Sagr National Insurance">
+            <option value="Al Buhaira National Insurance">
+            <option value="Union Insurance">
+            <option value="Watania Takaful">
+            <option value="Salama Islamic Arab Insurance">
+            <option value="Dubai National Insurance & Reinsurance">
+            <option value="Noor Takaful">
+            <option value="Abu Dhabi National Insurance Company (ADNIC)">
+            <option value="Emirates Insurance Company">
+            <option value="Al Ain Ahlia Insurance">
+            <option value="Takaful Emarat">
+          </datalist>
+        </td></tr>
+        <tr><td class="label">3. Previous Policy number</td><td class="value"><input type="text" id="prevPolicy"></td></tr>
+        <tr>
+          <td class="label">4. Previous Period of insurance</td>
+          <td class="value">
+            <div class="period-cell">
+              <span>From</span><input type="text" id="periodFrom" placeholder="dd/mm/yyyy" inputmode="numeric" maxlength="10">
+              <span>To</span><input type="text" id="periodTo" placeholder="dd/mm/yyyy" inputmode="numeric" maxlength="10">
+            </div>
+          </td>
+        </tr>
+      </table>
+
+      <p class="declare-text">With reference to the above vehicle under my ownership, I hereby declare that I have had no accidents caused by me or by an unknown person in the following year/s:</p>
+
+      <div class="checkbox-list">
+        <label class="checkbox-row"><input type="checkbox" name="period" value="1yr"> Last one year</label>
+        <label class="checkbox-row"><input type="checkbox" name="period" value="2yr"> Last two years</label>
+        <label class="checkbox-row"><input type="checkbox" name="period" value="3yr"> Last three years or more</label>
+      </div>
+
+      <p class="agree-text">Accordingly, I hereby unconditionally agree that if the above statement is found to be not true, United Fidelity Insurance Company has the rights to one or more of the following actions against me:</p>
+      <ol class="actions">
+        <li>Cancel the agency repair condition with effect from the policy inception;</li>
+        <li>Deny agency repair and repair only in a non-agency workshop; and</li>
+        <li>Recoup the discount offered if any on the basis of above representations.</li>
+      </ol>
+
+      <div class="sig-block">
+        <!-- Default: plain signature line, same as the original document -->
+        <div class="sig-line" id="sigTypeWrap"><input type="text" id="signature" placeholder="Type full name"></div>
+        <img id="sigImageDisplay">
+
+        <button type="button" class="sig-create-link" id="sigCreateBtn">✎ Create signature</button>
+        <span class="sig-timestamp" id="sigTimestamp"></span>
+
+        <div class="sig-label">Insured's Signature</div>
+      </div>
+
+      <button type="button" class="page-tab page-tab-right" id="toPage2Btn" title="Show page 2">
+        <span>Pg 2</span><span class="page-tab-arrow">›</span>
+      </button>
+    </div>
+
+    <!-- Page 2 — AIMS Premium Calculator, revealed by flipping page 1 -->
+    <div id="printArea2" class="book-page">
+      <button type="button" class="page-tab page-tab-left" id="toPage1Btn" title="Back to page 1">
+        <span class="page-tab-arrow">‹</span><span>Pg 1</span>
+      </button>
+
+      <div class="aims-calc">
+        <div class="aims-header">
+          <div>
+            <p class="aims-welcome">WELCOME <span aria-hidden="true">👋</span></p>
+            <h2 class="aims-title">Ahmed Insurance Management System (AIMS)</h2>
+          </div>
+          <span class="aims-badge" aria-hidden="true"></span>
+        </div>
+        <div class="aims-divider"></div>
+
+        <h3 class="aims-subhead">Premium Calculator (Excel Style)</h3>
+
+        <div class="aims-grid">
+          <div class="aims-col">
+            <div class="aims-col-label">%PER</div>
+            <input type="number" step="any" class="aims-input aims-input-editable" id="calcPer" value="17">
+          </div>
+          <div class="aims-col">
+            <div class="aims-col-label">GROSS</div>
+            <input type="number" step="any" class="aims-input aims-input-editable" id="calcGross" value="968">
+          </div>
+          <div class="aims-col">
+            <div class="aims-col-label">VAT</div>
+            <div class="aims-input aims-input-readonly" id="calcVat">0.00</div>
+          </div>
+          <div class="aims-col">
+            <div class="aims-col-label">PREMIUM</div>
+            <div class="aims-input aims-input-readonly" id="calcPremium">0.00</div>
+          </div>
+          <div class="aims-col">
+            <div class="aims-col-label">COMMISSION</div>
+            <div class="aims-input aims-input-readonly" id="calcCommission">0.00</div>
+          </div>
+          <div class="aims-col">
+            <div class="aims-col-label">NET</div>
+            <div class="aims-input aims-input-readonly" id="calcNet">0</div>
+          </div>
+        </div>
+
+        <div class="aims-btn-row">
+          <button type="button" class="aims-btn aims-btn-blue" id="calcDownloadPdfBtn">⬇ Download PDF</button>
+          <button type="button" class="aims-btn aims-btn-green" id="calcExportExcelBtn">📊 Export Excel</button>
+          <button type="button" class="aims-btn aims-btn-red" id="calcClearHistoryBtn">🗑 Clear History</button>
+        </div>
+        <div class="aims-calc-status" id="calcStatus"></div>
+
+        <div class="aims-hr-dashed"></div>
+
+        <h3 class="aims-subhead">Calculation History Ledger</h3>
+        <div class="aims-search-wrap">
+          <span class="aims-search-icon" aria-hidden="true">🔍</span>
+          <input type="text" class="aims-search" id="calcSearch" placeholder="Type Gross or NET amount to search and bring it to top...">
+        </div>
+
+        <div class="aims-history-wrap">
+          <table class="aims-history-table">
+            <thead>
+              <tr><th>%</th><th>Gross</th><th>Premium</th><th>Net</th></tr>
+            </thead>
+            <tbody id="calcHistoryBody">
+              <tr class="aims-history-empty"><td colspan="4">No calculations yet.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+    </div><!-- /book -->
+  </div>
+
+  <div class="side-col">
+    <div class="side-box">
+      <h4>Security</h4>
+
+      <!-- State 1: collapsed line -->
+      <button type="button" class="pw-collapsed-line" id="pwToggleLine">
+        <span>🔒 Change dashboard password</span>
+        <span class="chev">▸</span>
+      </button>
+
+      <!-- State 2: master-password verification -->
+      <div class="pw-section" id="pwVerifySection">
+        <p class="saved-hint" style="margin-top:8px;">Enter the master password to continue.</p>
+        <div class="pw-verify-row">
+          <input type="password" id="pwMasterInput" placeholder="Master password" autocomplete="off">
+          <button type="button" id="pwVerifyBtn">Verify</button>
+        </div>
+        <div class="pw-status" id="pwVerifyStatus"></div>
+        <button type="button" class="pw-link" id="pwVerifyCancel">Cancel</button>
+      </div>
+
+      <!-- State 3: expanded change-password form -->
+      <div class="pw-section" id="pwFormSection">
+        <p class="saved-hint" style="margin-top:8px;">Change the password used to unlock this dashboard.</p>
+
+        <div class="pw-field">
+          <label for="pwCurrent">Current password</label>
+          <input type="password" id="pwCurrent" autocomplete="current-password">
+        </div>
+        <div class="pw-field">
+          <label for="pwNew">New password</label>
+          <input type="password" id="pwNew" autocomplete="new-password">
+        </div>
+        <div class="pw-field">
+          <label for="pwConfirm">Confirm new password</label>
+          <input type="password" id="pwConfirm" autocomplete="new-password">
+        </div>
+
+        <ul class="pw-rules" id="pwRules">
+          <li data-rule="len"><span class="chk">✓</span>At least 6 characters</li>
+          <li data-rule="upper"><span class="chk">✓</span>One uppercase letter</li>
+          <li data-rule="lower"><span class="chk">✓</span>One lowercase letter</li>
+          <li data-rule="num"><span class="chk">✓</span>One number</li>
+        </ul>
+
+        <button type="button" class="pw-btn" id="pwUpdateBtn">Update password</button>
+        <div class="pw-status" id="pwStatus"></div>
+        <button type="button" class="pw-link" id="pwFormCollapse">Done — collapse</button>
+      </div>
+    </div>
+
+    <div class="side-box">
+      <h4>Auto-fill from document</h4>
+      <div class="docfill-drop" id="docfillDrop">
+        Drop an image or PDF, or click to choose
+        <input type="file" id="docfillFile" accept="image/*,application/pdf">
+      </div>
+      <div class="docfill-or">or paste text</div>
+      <textarea class="docfill-paste" id="docfillPaste" placeholder="Paste text here..."></textarea>
+      <button type="button" class="docfill-btn" id="docfillBtn">Auto-fill dashboard</button>
+      <div class="docfill-status" id="docfillStatus"></div>
+      <div class="docfill-questions" id="docfillQuestions" style="display:none;"></div>
+    </div>
+
+    <div class="side-box">
+      <h4>Auto-fill from chassis</h4>
+      <div class="lookup-line">
+        <input type="text" id="chassisLookup" placeholder="Chassis / VIN number">
+        <button type="button" id="lookupBtn">Auto-fill</button>
+      </div>
+      <div class="lookup-status" id="lookupStatus"></div>
+    </div>
+
+    <div class="side-box">
+      <h4>Payment</h4>
+      <label class="paid-check"><input type="checkbox" id="paidCheck"> Paid</label>
+      <div class="paid-field">
+        <label for="paidDate">Date paid</label>
+        <input type="date" id="paidDate" readonly>
+      </div>
+      <div class="paid-field">
+        <label for="paidNote">Note</label>
+        <input type="text" id="paidNote" placeholder="e.g. Paid via bank transfer, receipt #...">
+      </div>
+    </div>
+
+    <div class="side-box">
+      <h4>Saved Declarations</h4>
+      <p class="saved-hint">Every PDF you download is kept here automatically so you can find it again — nothing is removed unless you clear it.</p>
+      <div class="saved-list" id="savedList"></div>
+      <button type="button" class="saved-clear" id="savedClearBtn">Clear saved history</button>
+    </div>
+
+    <div class="side-box">
+      <h4>API settings</h4>
+      <div class="config-toggle"><button type="button" id="configToggleBtn">⚙ configure auto-fill API</button></div>
+      <div class="config-drawer" id="configDrawer">
+        <div class="row"><label>Gemini API key</label><input type="password" id="geminiApiKey" placeholder="AIza••••••••••••"></div>
+        <div class="row"><label>Gemini model</label><input type="text" id="geminiModel" placeholder="gemini-3.6-flash"></div>
+        <p>Powers the "Auto-fill dashboard" document reader below. Saved in this browser's storage only — never sent anywhere except Google's Gemini API. Google periodically retires older model names; if auto-fill starts failing again, check <a href="https://ai.google.dev/gemini-api/docs/models" target="_blank" rel="noopener">ai.google.dev/gemini-api/docs/models</a> for the current model name and update it here.</p>
+        <div class="row"><label>Vehicle lookup API endpoint</label><input type="text" id="apiEndpoint" placeholder="https://your-vehicle-api.example.com/lookup"></div>
+        <div class="row"><label>Vehicle lookup API key</label><input type="password" id="apiKey" placeholder="sk-••••••••••••"></div>
+        <p>Used only by the Chassis/VIN lookup box. Auto-saved in this browser's storage, same as the fields above.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Create Signature modal -->
+<div class="sigmodal-overlay" id="sigModalOverlay">
+  <div class="sigmodal-card">
+    <div class="sigmodal-header">
+      <span>CREATE SIGNATURE</span>
+      <button type="button" id="sigModalClose">✕</button>
+    </div>
+
+    <div class="sigmodal-tabs">
+      <button type="button" class="sigmodal-tab active" data-tab="type"><span class="tab-icon">✎</span>Type</button>
+      <button type="button" class="sigmodal-tab" data-tab="draw"><span class="tab-icon">✍</span>Draw</button>
+      <button type="button" class="sigmodal-tab" data-tab="upload"><span class="tab-icon">🗀</span>Upload Image</button>
+      <button type="button" class="sigmodal-tab" data-tab="camera"><span class="tab-icon">📷</span>Camera</button>
+    </div>
+
+    <div class="sigmodal-body">
+      <div class="sigmodal-pane active" data-pane="type">
+        <input type="text" id="sigModalTypeInput" placeholder="Enter your name">
+      </div>
+
+      <div class="sigmodal-pane" data-pane="draw">
+        <div class="sigmodal-canvas-wrap">
+          <canvas id="sigModalCanvas"></canvas>
+          <span class="sigmodal-pad-hint" id="sigModalHint">sign here</span>
+        </div>
+        <button type="button" class="sigmodal-clear" id="sigModalClear">Clear</button>
+      </div>
+
+      <div class="sigmodal-pane" data-pane="upload">
+        <div class="sigmodal-file-drop" id="sigModalUploadDrop">
+          <span id="sigModalUploadText">Click to upload a signature image</span>
+          <img id="sigModalUploadPreview">
+          <input type="file" accept="image/*" id="sigModalUploadInput">
+        </div>
+      </div>
+
+      <div class="sigmodal-pane" data-pane="camera">
+        <div class="sigmodal-file-drop" id="sigModalCameraDrop">
+          <span id="sigModalCameraText">Tap to take a photo of your signature</span>
+          <img id="sigModalCameraPreview">
+          <input type="file" accept="image/*" capture="environment" id="sigModalCameraInput">
+        </div>
+      </div>
+    </div>
+
+    <div class="sigmodal-dots">
+      <span class="sigmodal-dot active" data-dot="type"></span>
+      <span class="sigmodal-dot" data-dot="draw"></span>
+      <span class="sigmodal-dot" data-dot="upload"></span>
+      <span class="sigmodal-dot" data-dot="camera"></span>
+    </div>
+    <p class="sigmodal-disclaimer">Your signature is embedded directly into this document when you download the PDF.</p>
+
+    <div class="sigmodal-footer">
+      <button type="button" class="sigmodal-save" id="sigModalSave">SAVE</button>
+    </div>
+  </div>
+</div>
+
+<div class="last-line">
+  <span class="download-status" id="downloadStatus"></span>
+  <button type="button" class="download-btn" id="downloadBtn">⬇ Download PDF</button>
+</div>
+</div><!-- /app-content -->
+
+<script>
+  // ---- Login gate ----
+  // The dashboard password now lives in localStorage so the Password
+  // Update box (below) can change it. First run seeds it with the
+  // default password.
+  const PASSWORD_KEY = 'dashboardPassword';
+  if (!localStorage.getItem(PASSWORD_KEY)) {
+    localStorage.setItem(PASSWORD_KEY, 'RAUF5555');
+  }
+  function getCurrentPassword(){ return localStorage.getItem(PASSWORD_KEY) || 'RAUF5555'; }
+
+  const loginGate = document.getElementById('loginGate');
+  const appContent = document.getElementById('appContent');
+  const loginPass = document.getElementById('loginPass');
+  const loginBtn = document.getElementById('loginBtn');
+  const loginError = document.getElementById('loginError');
+
+  // Failed attempts are recorded as timestamps only (no photo/camera access).
+  // Kept in this browser tab's memory; open the console and read
+  // window.__loginAttemptLog to review them during this session.
+  window.__loginAttemptLog = [];
+
+  function attemptLogin(){
+    const pass = loginPass.value;
+
+    if (pass === getCurrentPassword()){
+      loginGate.classList.add('hidden');
+      appContent.classList.add('unlocked');
+      loginError.textContent = '';
+      return;
+    }
+
+    window.__loginAttemptLog.push({ time: new Date().toISOString() });
+    loginError.textContent = 'Incorrect password (' + window.__loginAttemptLog.length + ' failed attempt' + (window.__loginAttemptLog.length === 1 ? '' : 's') + ' this session).';
+    loginPass.value = '';
+    loginPass.focus();
+  }
+
+  loginBtn.addEventListener('click', attemptLogin);
+  loginPass.addEventListener('keydown', (e) => { if (e.key === 'Enter') attemptLogin(); });
+
+  // ---- Book flip: small tab on page 1 flips to Page 2 (Premium Calculator), and back ----
+  (function(){
+    const bookWrap = document.getElementById('bookWrap');
+    const toPage2Btn = document.getElementById('toPage2Btn');
+    const toPage1Btn = document.getElementById('toPage1Btn');
+    if (!bookWrap || !toPage2Btn || !toPage1Btn) return;
+
+    toPage2Btn.addEventListener('click', () => bookWrap.classList.add('flipped'));
+    toPage1Btn.addEventListener('click', () => bookWrap.classList.remove('flipped'));
+  })();
+
+  // ---- Page 2: AIMS Premium Calculator (Excel Style) ----
+  // Formula: PREMIUM = GROSS / 1.05 (removing 5% VAT), VAT = GROSS - PREMIUM,
+  // COMMISSION = PREMIUM * (%PER / 100), NET = GROSS - COMMISSION (rounded to a whole number).
+  (function(){
+    const perInput = document.getElementById('calcPer');
+    const grossInput = document.getElementById('calcGross');
+    const vatOut = document.getElementById('calcVat');
+    const premiumOut = document.getElementById('calcPremium');
+    const commissionOut = document.getElementById('calcCommission');
+    const netOut = document.getElementById('calcNet');
+    const statusEl = document.getElementById('calcStatus');
+    const historyBody = document.getElementById('calcHistoryBody');
+    const searchInput = document.getElementById('calcSearch');
+    const downloadPdfBtn = document.getElementById('calcDownloadPdfBtn');
+    const exportExcelBtn = document.getElementById('calcExportExcelBtn');
+    const clearHistoryBtn = document.getElementById('calcClearHistoryBtn');
+    if (!perInput || !grossInput) return;
+
+    const HISTORY_KEY = 'aimsCalcHistory';
+    const HISTORY_MAX = 200;
+
+    function computeValues(){
+      const per = parseFloat(perInput.value) || 0;
+      const gross = parseFloat(grossInput.value) || 0;
+      const premiumRaw = gross / 1.05;
+      const vatRaw = gross - premiumRaw;
+      const commissionRaw = premiumRaw * (per / 100);
+      const netRaw = gross - commissionRaw;
+      return { per, gross, premiumRaw, vatRaw, commissionRaw, netRaw };
+    }
+
+    function renderOutputs(){
+      const v = computeValues();
+      vatOut.textContent = v.vatRaw.toFixed(2);
+      premiumOut.textContent = v.premiumRaw.toFixed(2);
+      commissionOut.textContent = v.commissionRaw.toFixed(2);
+      netOut.textContent = String(Math.round(v.netRaw));
+      return v;
+    }
+
+    function loadHistory(){
+      try { return JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]'); }
+      catch (e) { return []; }
+    }
+    function persistHistory(list){
+      try { localStorage.setItem(HISTORY_KEY, JSON.stringify(list)); } catch (e) {}
+    }
+
+    function matchesQuery(row, q){
+      return String(row.gross).toLowerCase().includes(q) || String(row.net).toLowerCase().includes(q);
+    }
+
+    function renderHistory(filterText){
+      const list = loadHistory();
+      const q = (filterText || '').trim().toLowerCase();
+      let ordered = list.slice().reverse(); // newest first
+      let matchCount = 0;
+      if (q){
+        const matches = ordered.filter((r) => matchesQuery(r, q));
+        const rest = ordered.filter((r) => !matchesQuery(r, q));
+        matchCount = matches.length;
+        ordered = matches.concat(rest);
+      }
+      historyBody.innerHTML = '';
+      if (ordered.length === 0){
+        historyBody.innerHTML = '<tr class="aims-history-empty"><td colspan="4">No calculations yet.</td></tr>';
+        return;
+      }
+      ordered.forEach((r, idx) => {
+        const tr = document.createElement('tr');
+        if (q && idx < matchCount) tr.className = 'aims-match';
+        const tdPer = document.createElement('td');
+        const tdGross = document.createElement('td');
+        const tdPremium = document.createElement('td');
+        const tdNet = document.createElement('td');
+        tdPer.textContent = r.per;
+        tdGross.textContent = r.gross;
+        tdPremium.textContent = r.premium;
+        tdNet.textContent = r.net;
+        tr.appendChild(tdPer); tr.appendChild(tdGross); tr.appendChild(tdPremium); tr.appendChild(tdNet);
+        historyBody.appendChild(tr);
+      });
+    }
+
+    function addHistoryEntry(){
+      const v = computeValues();
+      if (!v.gross) return;
+      const list = loadHistory();
+      const entry = {
+        per: v.per,
+        gross: v.gross,
+        vat: v.vatRaw.toFixed(2),
+        premium: v.premiumRaw.toFixed(2),
+        commission: v.commissionRaw.toFixed(2),
+        net: Math.round(v.netRaw)
+      };
+      const last = list[list.length - 1];
+      if (last && last.per === entry.per && last.gross === entry.gross) return; // skip exact repeat
+      list.push(entry);
+      while (list.length > HISTORY_MAX) list.shift();
+      persistHistory(list);
+      renderHistory(searchInput.value);
+    }
+
+    perInput.addEventListener('input', renderOutputs);
+    grossInput.addEventListener('input', renderOutputs);
+    perInput.addEventListener('blur', addHistoryEntry);
+    grossInput.addEventListener('blur', addHistoryEntry);
+
+    searchInput.addEventListener('input', () => renderHistory(searchInput.value));
+
+    clearHistoryBtn.addEventListener('click', () => {
+      if (!confirm('Clear all saved calculations from this browser? This cannot be undone.')) return;
+      localStorage.removeItem(HISTORY_KEY);
+      renderHistory('');
+      statusEl.textContent = '✓ History cleared.';
+    });
+
+    exportExcelBtn.addEventListener('click', () => {
+      const list = loadHistory();
+      if (list.length === 0){
+        statusEl.textContent = 'No history to export yet.';
+        return;
+      }
+      const rows = [['%', 'Gross', 'VAT', 'Premium', 'Commission', 'Net']];
+      list.forEach((r) => rows.push([r.per, r.gross, r.vat, r.premium, r.commission, r.net]));
+      const csv = rows.map((row) => row.map((cell) => '"' + String(cell).replace(/"/g, '""') + '"').join(',')).join('\r\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'Premium_Calculator_History.csv';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(a.href);
+      statusEl.textContent = '✓ Exported ' + list.length + ' record' + (list.length === 1 ? '' : 's') + '.';
+    });
+
+    downloadPdfBtn.addEventListener('click', async () => {
+      const el = document.querySelector('.aims-calc');
+      downloadPdfBtn.disabled = true;
+      statusEl.textContent = 'Generating PDF…';
+      try {
+        if (document.fonts && document.fonts.ready) {
+          await document.fonts.ready;
+        }
+        const canvas = await html2canvas(el, {
+          scale: 2,
+          useCORS: true,
+          backgroundColor: '#ffffff',
+          scrollX: 0,
+          scrollY: -window.scrollY,
+          windowWidth: document.documentElement.scrollWidth,
+          windowHeight: document.documentElement.scrollHeight,
+          width: el.scrollWidth,
+          height: el.scrollHeight
+        });
+        const imgData = canvas.toDataURL('image/jpeg', 0.98);
+        const pageWidth = 210;
+        const pageHeight = Math.ceil((canvas.height * pageWidth) / canvas.width);
+        const { jsPDF } = window.jspdf;
+        const pdf = new jsPDF({
+          unit: 'mm',
+          format: [pageWidth, pageHeight],
+          orientation: pageHeight >= pageWidth ? 'portrait' : 'landscape'
+        });
+        pdf.addImage(imgData, 'JPEG', 0, 0, pageWidth, pageHeight);
+        pdf.save('Premium_Calculator.pdf');
+        statusEl.textContent = '✓ Downloaded.';
+      } catch (err) {
+        statusEl.textContent = '✕ Could not generate PDF.';
+      } finally {
+        downloadPdfBtn.disabled = false;
+      }
+    });
+
+    // Initial render
+    renderOutputs();
+    renderHistory('');
+  })();
+
+  // ---- Password Update box ----
+  // Collapsed line -> master-password verification -> expanded form.
+  // Rules mirror the complexity of the current password (mixed case +
+  // digits) — minimum 6 characters, at least one uppercase letter, one
+  // lowercase letter, and one number.
+  (function(){
+    // Gate password to even open the change-password form. Separate from
+    // the dashboard's own login/current password.
+    const MASTER_PASSWORD = 'ahmed11';
+
+    const pwToggleLine = document.getElementById('pwToggleLine');
+    const pwVerifySection = document.getElementById('pwVerifySection');
+    const pwFormSection = document.getElementById('pwFormSection');
+    const pwMasterInput = document.getElementById('pwMasterInput');
+    const pwVerifyBtn = document.getElementById('pwVerifyBtn');
+    const pwVerifyStatus = document.getElementById('pwVerifyStatus');
+    const pwVerifyCancel = document.getElementById('pwVerifyCancel');
+    const pwFormCollapse = document.getElementById('pwFormCollapse');
+
+    const pwCurrent = document.getElementById('pwCurrent');
+    const pwNew = document.getElementById('pwNew');
+    const pwConfirm = document.getElementById('pwConfirm');
+    const pwUpdateBtn = document.getElementById('pwUpdateBtn');
+    const pwStatus = document.getElementById('pwStatus');
+    const pwRules = document.getElementById('pwRules');
+
+    function collapseAll(){
+      pwVerifySection.classList.remove('open');
+      pwFormSection.classList.remove('open');
+      pwToggleLine.style.display = 'flex';
+      pwMasterInput.value = '';
+      pwVerifyStatus.textContent = '';
+      pwVerifyStatus.className = 'pw-status';
+      pwCurrent.value = '';
+      pwNew.value = '';
+      pwConfirm.value = '';
+      renderRules('');
+      pwStatus.textContent = '';
+      pwStatus.className = 'pw-status';
+    }
+
+    // State 1 -> 2: click the collapsed line to ask for the master password
+    pwToggleLine.addEventListener('click', () => {
+      pwToggleLine.style.display = 'none';
+      pwVerifySection.classList.add('open');
+      pwMasterInput.focus();
+    });
+
+    function verifyMaster(){
+      if (pwMasterInput.value === MASTER_PASSWORD){
+        pwVerifySection.classList.remove('open');
+        pwFormSection.classList.add('open');
+        pwMasterInput.value = '';
+        pwVerifyStatus.textContent = '';
+        pwVerifyStatus.className = 'pw-status';
+      } else {
+        pwVerifyStatus.textContent = 'Incorrect master password.';
+        pwVerifyStatus.className = 'pw-status err';
+        pwMasterInput.value = '';
+        pwMasterInput.focus();
+      }
+    }
+    pwVerifyBtn.addEventListener('click', verifyMaster);
+    pwMasterInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') verifyMaster(); });
+
+    pwVerifyCancel.addEventListener('click', collapseAll);
+    pwFormCollapse.addEventListener('click', collapseAll);
+
+    function checkRules(value){
+      return {
+        len: value.length >= 6,
+        upper: /[A-Z]/.test(value),
+        lower: /[a-z]/.test(value),
+        num: /[0-9]/.test(value)
+      };
+    }
+
+    function renderRules(value){
+      const results = checkRules(value);
+      let allMet = true;
+      pwRules.querySelectorAll('li[data-rule]').forEach(li => {
+        const rule = li.getAttribute('data-rule');
+        const met = results[rule];
+        li.classList.toggle('met', met);
+        if (!met) allMet = false;
+      });
+      return allMet;
+    }
+
+    pwNew.addEventListener('input', () => {
+      renderRules(pwNew.value);
+      pwStatus.textContent = '';
+      pwStatus.className = 'pw-status';
+    });
+
+    pwUpdateBtn.addEventListener('click', () => {
+      const current = pwCurrent.value;
+      const next = pwNew.value;
+      const confirm = pwConfirm.value;
+
+      pwStatus.className = 'pw-status';
+
+      if (!current){
+        pwStatus.textContent = 'Enter the current password.';
+        pwStatus.className = 'pw-status err';
+        return;
+      }
+      if (current !== getCurrentPassword()){
+        pwStatus.textContent = 'Current password is incorrect.';
+        pwStatus.className = 'pw-status err';
+        return;
+      }
+      if (!renderRules(next)){
+        pwStatus.textContent = 'New password does not meet the requirements above.';
+        pwStatus.className = 'pw-status err';
+        return;
+      }
+      if (next !== confirm){
+        pwStatus.textContent = 'New password and confirmation do not match.';
+        pwStatus.className = 'pw-status err';
+        return;
+      }
+      if (next === current){
+        pwStatus.textContent = 'New password must be different from the current one.';
+        pwStatus.className = 'pw-status err';
+        return;
+      }
+
+      localStorage.setItem(PASSWORD_KEY, next);
+      pwCurrent.value = '';
+      pwNew.value = '';
+      pwConfirm.value = '';
+      renderRules('');
+      pwStatus.textContent = '✓ Password updated. Use the new password next time you sign in.';
+      pwStatus.className = 'pw-status ok';
+    });
+  })();
+
+  // ---- Previous Period of insurance: auto-insert "/" as dd/mm/yyyy is typed ----
+  function wireDateAutoSlash(input){
+    input.addEventListener('input', () => {
+      let digits = input.value.replace(/\D/g, '').slice(0, 8);
+      let formatted = digits;
+      if (digits.length > 4) {
+        formatted = digits.slice(0, 2) + '/' + digits.slice(2, 4) + '/' + digits.slice(4);
+      } else if (digits.length > 2) {
+        formatted = digits.slice(0, 2) + '/' + digits.slice(2);
+      }
+      input.value = formatted;
+    });
+  }
+  wireDateAutoSlash(document.getElementById('periodFrom'));
+  wireDateAutoSlash(document.getElementById('periodTo'));
+
+  // ---- Auto-date system ----
+  function todayStr(){
+    const d = new Date();
+    return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+  }
+  document.getElementById('docDate').value = todayStr();
+
+  const paidCheck = document.getElementById('paidCheck');
+  const paidDate = document.getElementById('paidDate');
+  paidCheck.addEventListener('change', () => {
+    paidDate.value = paidCheck.checked ? todayStr() : '';
+  });
+
+  // ---- Signature: "Create signature" opens a modal (Type / Draw / Upload Image / Camera) ----
+  const sigCreateBtn = document.getElementById('sigCreateBtn');
+  const sigTypeWrap = document.getElementById('sigTypeWrap');
+  const sigTypeInput = document.getElementById('signature');
+  const sigImageDisplay = document.getElementById('sigImageDisplay');
+  const sigTimestamp = document.getElementById('sigTimestamp');
+
+  const sigModalOverlay = document.getElementById('sigModalOverlay');
+  const sigModalClose = document.getElementById('sigModalClose');
+  const sigModalSave = document.getElementById('sigModalSave');
+  const sigModalTabs = document.querySelectorAll('.sigmodal-tab');
+  const sigModalPanes = document.querySelectorAll('.sigmodal-pane');
+  const sigModalDots = document.querySelectorAll('.sigmodal-dot');
+  let activeSigTab = 'type';
+
+  function openSigModal(){ sigModalOverlay.classList.add('open'); }
+  function closeSigModal(){ sigModalOverlay.classList.remove('open'); }
+  sigCreateBtn.addEventListener('click', openSigModal);
+  sigModalClose.addEventListener('click', closeSigModal);
+  sigModalOverlay.addEventListener('click', (e) => { if (e.target === sigModalOverlay) closeSigModal(); });
+
+  function setActiveSigTab(tab){
+    activeSigTab = tab;
+    sigModalTabs.forEach(t => t.classList.toggle('active', t.dataset.tab === tab));
+    sigModalPanes.forEach(p => p.classList.toggle('active', p.dataset.pane === tab));
+    sigModalDots.forEach(d => d.classList.toggle('active', d.dataset.dot === tab));
+    if (tab === 'draw') sizeModalCanvas();
+  }
+  sigModalTabs.forEach(t => t.addEventListener('click', () => setActiveSigTab(t.dataset.tab)));
+
+  function stampTime(){
+    sigTimestamp.textContent = 'Signed ' + new Date().toLocaleString();
+  }
+
+  // -- Draw pane --
+  const modalCanvas = document.getElementById('sigModalCanvas');
+  const modalCtx = modalCanvas.getContext('2d');
+  const sigModalHint = document.getElementById('sigModalHint');
+  const sigModalClear = document.getElementById('sigModalClear');
+  let modalCanvasSized = false;
+  let modalDrawing = false;
+  let modalHasDrawing = false;
+  let mLastX = 0, mLastY = 0;
+
+  function sizeModalCanvas(){
+    if (modalCanvasSized) return;
+    const ratio = window.devicePixelRatio || 1;
+    const rect = modalCanvas.getBoundingClientRect();
+    if (!rect.width) return;
+    modalCanvas.width = rect.width * ratio;
+    modalCanvas.height = rect.height * ratio;
+    modalCtx.scale(ratio, ratio);
+    modalCtx.lineWidth = 2;
+    modalCtx.lineCap = 'round';
+    modalCtx.lineJoin = 'round';
+    modalCtx.strokeStyle = '#111';
+    modalCanvasSized = true;
+  }
+  function modalPos(e){
+    const rect = modalCanvas.getBoundingClientRect();
+    return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+  }
+  modalCanvas.addEventListener('pointerdown', (e) => {
+    modalDrawing = true; modalHasDrawing = true;
+    sigModalHint.style.display = 'none';
+    const p = modalPos(e); mLastX = p.x; mLastY = p.y;
+    modalCanvas.setPointerCapture(e.pointerId);
+  });
+  modalCanvas.addEventListener('pointermove', (e) => {
+    if (!modalDrawing) return;
+    const p = modalPos(e);
+    modalCtx.beginPath();
+    modalCtx.moveTo(mLastX, mLastY);
+    modalCtx.lineTo(p.x, p.y);
+    modalCtx.stroke();
+    mLastX = p.x; mLastY = p.y;
+  });
+  ['pointerup','pointerleave','pointercancel'].forEach(evt => {
+    modalCanvas.addEventListener(evt, () => { modalDrawing = false; });
+  });
+  sigModalClear.addEventListener('click', () => {
+    if (modalCanvasSized) modalCtx.clearRect(0, 0, modalCanvas.width, modalCanvas.height);
+    modalHasDrawing = false;
+    sigModalHint.style.display = 'block';
+  });
+
+  // -- Upload Image pane --
+  const sigModalUploadInput = document.getElementById('sigModalUploadInput');
+  const sigModalUploadPreview = document.getElementById('sigModalUploadPreview');
+  const sigModalUploadText = document.getElementById('sigModalUploadText');
+  sigModalUploadInput.addEventListener('change', () => {
+    const file = sigModalUploadInput.files && sigModalUploadInput.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      sigModalUploadPreview.src = e.target.result;
+      sigModalUploadPreview.style.display = 'block';
+      sigModalUploadText.style.display = 'none';
+    };
+    reader.readAsDataURL(file);
+  });
+
+  // -- Camera pane --
+  const sigModalCameraInput = document.getElementById('sigModalCameraInput');
+  const sigModalCameraPreview = document.getElementById('sigModalCameraPreview');
+  const sigModalCameraText = document.getElementById('sigModalCameraText');
+  sigModalCameraInput.addEventListener('change', () => {
+    const file = sigModalCameraInput.files && sigModalCameraInput.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      sigModalCameraPreview.src = e.target.result;
+      sigModalCameraPreview.style.display = 'block';
+      sigModalCameraText.style.display = 'none';
+    };
+    reader.readAsDataURL(file);
+  });
+
+  // -- Save: apply whichever tab is active to the document's signature area --
+  sigModalSave.addEventListener('click', () => {
+    if (activeSigTab === 'type') {
+      const name = document.getElementById('sigModalTypeInput').value.trim();
+      if (!name) return;
+      sigTypeInput.value = name;
+      sigTypeWrap.style.display = 'flex';
+      sigImageDisplay.style.display = 'none';
+    } else if (activeSigTab === 'draw') {
+      if (!modalHasDrawing) return;
+      sigImageDisplay.src = modalCanvas.toDataURL('image/png');
+      sigImageDisplay.style.display = 'block';
+      sigTypeWrap.style.display = 'none';
+    } else if (activeSigTab === 'upload') {
+      if (!sigModalUploadPreview.src) return;
+      sigImageDisplay.src = sigModalUploadPreview.src;
+      sigImageDisplay.style.display = 'block';
+      sigTypeWrap.style.display = 'none';
+    } else if (activeSigTab === 'camera') {
+      if (!sigModalCameraPreview.src) return;
+      sigImageDisplay.src = sigModalCameraPreview.src;
+      sigImageDisplay.style.display = 'block';
+      sigTypeWrap.style.display = 'none';
+    }
+    stampTime();
+    closeSigModal();
+  });
+
+  // ---- Config drawer ----
+  document.getElementById('configToggleBtn').addEventListener('click', () => {
+    document.getElementById('configDrawer').classList.toggle('open');
+  });
+
+  // ---- Auto-fill from document: text / image / PDF -> Gemini API -> fills the form fields ----
+  const docfillDrop = document.getElementById('docfillDrop');
+  const docfillFile = document.getElementById('docfillFile');
+  const docfillPaste = document.getElementById('docfillPaste');
+  const docfillBtn = document.getElementById('docfillBtn');
+  const docfillStatus = document.getElementById('docfillStatus');
+  const docfillQuestions = document.getElementById('docfillQuestions');
+  let docfillPendingFile = null;
+
+  // The Gemini key is kept in localStorage (this browser only) so it doesn't
+  // need retyping every visit — it's read fresh at call time, never hardcoded.
+  const GEMINI_KEY_STORAGE = 'geminiApiKey';
+  const geminiApiKeyInput = document.getElementById('geminiApiKey');
+  if (geminiApiKeyInput) {
+    const savedGeminiKey = localStorage.getItem(GEMINI_KEY_STORAGE);
+    if (savedGeminiKey) geminiApiKeyInput.value = savedGeminiKey;
+    geminiApiKeyInput.addEventListener('input', () => {
+      const v = geminiApiKeyInput.value.trim();
+      if (v) localStorage.setItem(GEMINI_KEY_STORAGE, v);
+      else localStorage.removeItem(GEMINI_KEY_STORAGE);
+    });
+  }
+
+  // Google periodically retires older Gemini model names (e.g. gemini-2.0-flash
+  // was shut down mid-2026), which breaks auto-fill with no visible warning
+  // until it's tried. Keeping the model name editable, not hardcoded, means
+  // it can be updated here without touching code.
+  const GEMINI_MODEL_STORAGE = 'geminiModel';
+  const GEMINI_MODEL_DEFAULT = 'gemini-3.6-flash';
+  const geminiModelInput = document.getElementById('geminiModel');
+  if (geminiModelInput) {
+    geminiModelInput.value = localStorage.getItem(GEMINI_MODEL_STORAGE) || GEMINI_MODEL_DEFAULT;
+    geminiModelInput.addEventListener('input', () => {
+      const v = geminiModelInput.value.trim();
+      if (v) localStorage.setItem(GEMINI_MODEL_STORAGE, v);
+      else localStorage.removeItem(GEMINI_MODEL_STORAGE);
+    });
+  }
+
+  // Vehicle lookup endpoint + key: same auto-save behavior, so every API
+  // setting on this page persists in this browser without retyping.
+  const VEHICLE_ENDPOINT_STORAGE = 'vehicleLookupEndpoint';
+  const VEHICLE_KEY_STORAGE = 'vehicleLookupApiKey';
+  const vehicleEndpointInput = document.getElementById('apiEndpoint');
+  const vehicleApiKeyInput = document.getElementById('apiKey');
+  if (vehicleEndpointInput) {
+    const savedEndpoint = localStorage.getItem(VEHICLE_ENDPOINT_STORAGE);
+    if (savedEndpoint) vehicleEndpointInput.value = savedEndpoint;
+    vehicleEndpointInput.addEventListener('input', () => {
+      const v = vehicleEndpointInput.value.trim();
+      if (v) localStorage.setItem(VEHICLE_ENDPOINT_STORAGE, v);
+      else localStorage.removeItem(VEHICLE_ENDPOINT_STORAGE);
+    });
+  }
+  if (vehicleApiKeyInput) {
+    const savedVehicleKey = localStorage.getItem(VEHICLE_KEY_STORAGE);
+    if (savedVehicleKey) vehicleApiKeyInput.value = savedVehicleKey;
+    vehicleApiKeyInput.addEventListener('input', () => {
+      const v = vehicleApiKeyInput.value.trim();
+      if (v) localStorage.setItem(VEHICLE_KEY_STORAGE, v);
+      else localStorage.removeItem(VEHICLE_KEY_STORAGE);
+    });
+  }
+
+  docfillDrop.addEventListener('click', () => docfillFile.click());
+  ['dragenter','dragover'].forEach(evt => docfillDrop.addEventListener(evt, (e) => {
+    e.preventDefault(); docfillDrop.classList.add('drag');
+  }));
+  ['dragleave','drop'].forEach(evt => docfillDrop.addEventListener(evt, (e) => {
+    e.preventDefault(); docfillDrop.classList.remove('drag');
+  }));
+  docfillDrop.addEventListener('drop', (e) => {
+    const f = e.dataTransfer.files && e.dataTransfer.files[0];
+    if (f) { docfillPendingFile = f; docfillPaste.value = ''; runDocfill(); }
+  });
+  docfillFile.addEventListener('change', (e) => {
+    const f = e.target.files && e.target.files[0];
+    if (f) { docfillPendingFile = f; docfillPaste.value = ''; runDocfill(); }
+  });
+  docfillBtn.addEventListener('click', () => runDocfill());
+
+  function padDatePart(n){ n = String(n); return n.length < 2 ? '0' + n : n; }
+  const MONTH_MAP = {jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,sept:9,oct:10,nov:11,dec:12};
+
+  // Accepts dd/mm/yyyy, dd-mm-yyyy, yyyy-mm-dd, or dd/MMM/yyyy (e.g. 24/AUG/2026)
+  // and always returns dd/mm/yyyy. Falls back to returning the original string
+  // unchanged if it can't be parsed, so a raw value still lands in the field.
+  function normalizeDateSlash(s){
+    if (!s) return s;
+    s = String(s).trim();
+    let m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+    if (m) return padDatePart(m[1]) + '/' + padDatePart(m[2]) + '/' + m[3];
+    m = s.match(/^(\d{1,2})[\-\.](\d{1,2})[\-\.](\d{4})$/);
+    if (m) return padDatePart(m[1]) + '/' + padDatePart(m[2]) + '/' + m[3];
+    m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+    if (m) return padDatePart(m[3]) + '/' + padDatePart(m[2]) + '/' + m[1];
+    m = s.match(/^(\d{1,2})[\/\-\s]([A-Za-z]+)[\/\-\s](\d{4})$/);
+    if (m){
+      const mm = MONTH_MAP[m[2].toLowerCase().slice(0,3)];
+      if (mm) return padDatePart(m[1]) + '/' + padDatePart(mm) + '/' + m[3];
+    }
+    const d = new Date(s);
+    if (!isNaN(d.getTime())) return padDatePart(d.getDate()) + '/' + padDatePart(d.getMonth()+1) + '/' + d.getFullYear();
+    return s;
+  }
+
+  // Same idea but for the native <input type="date"> field, which needs yyyy-mm-dd.
+  function normalizeDateISO(s){
+    if (!s) return s;
+    s = String(s).trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+    const slash = normalizeDateSlash(s);
+    const m = slash.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+    if (m) return m[3] + '-' + m[2] + '-' + m[1];
+    return s;
+  }
+
+  const DOCFILL_DATE_FIELDS_SLASH = ['periodFrom', 'periodTo'];
+  const DOCFILL_DATE_FIELDS_ISO = ['docDate'];
+
+  function selectThreeYearsOrMore(){
+    document.querySelectorAll('input[name="period"]').forEach((cb) => {
+      cb.checked = (cb.value === '3yr');
+    });
+  }
+
+  function docfillFileToBase64(file){
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result.split(',')[1]);
+      reader.onerror = () => reject(new Error('Could not read the file.'));
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function setDocfillStatus(msg, isError){
+    docfillStatus.textContent = msg || '';
+    docfillStatus.style.color = isError ? '#A13D2B' : 'var(--muted)';
+  }
+
+  const DOCFILL_FIELD_MAP = {
+    make: 'make', model: 'model', year: 'year', chassis: 'chassis',
+    insuredName: 'insuredName', prevInsurer: 'prevInsurer', prevPolicy: 'prevPolicy',
+    periodFrom: 'periodFrom', periodTo: 'periodTo', docDate: 'docDate'
+  };
+
+  async function runDocfill(){
+    const pastedText = docfillPaste.value.trim();
+    if (!docfillPendingFile && !pastedText){
+      setDocfillStatus('Drop a file or paste text first.', true);
+      return;
+    }
+    const geminiKey = (geminiApiKeyInput && geminiApiKeyInput.value.trim()) || '';
+    if (!geminiKey){
+      setDocfillStatus('Add your Gemini API key in "API settings" first.', true);
+      return;
+    }
+    docfillBtn.disabled = true;
+    docfillQuestions.style.display = 'none';
+    docfillQuestions.innerHTML = '';
+    setDocfillStatus('Reading and extracting...');
+    try {
+      let filePart = null;
+      if (docfillPendingFile){
+        const base64 = await docfillFileToBase64(docfillPendingFile);
+        filePart = { inline_data: { mime_type: docfillPendingFile.type || 'application/pdf', data: base64 } };
+      }
+      const promptText = 'This is a vehicle insurance related document' +
+        (pastedText ? (': ' + pastedText) : '') +
+        '. Extract these fields if present: make (vehicle make/brand), model, year (year of manufacture), chassis (chassis / VIN number), insuredName (policy holder name), prevInsurer (previous insurance company name), prevPolicy (previous policy number), periodFrom (previous insurance period start date, format dd/mm/yyyy), periodTo (previous insurance period end date, format dd/mm/yyyy), docDate (todays date or the document date, format yyyy-mm-dd). Also list, as "questions", anything unclear, ambiguous, or missing that a person filling this form should double check or provide themselves. Respond ONLY with a single JSON object of the exact shape {"fields": {"make": <string or null>, "model": <string or null>, "year": <string or null>, "chassis": <string or null>, "insuredName": <string or null>, "prevInsurer": <string or null>, "prevPolicy": <string or null>, "periodFrom": <string or null>, "periodTo": <string or null>, "docDate": <string or null>}, "questions": ["<question 1>"]}. Use null for anything not found. If nothing is unclear, use an empty array for questions. No markdown fences, no commentary, no text outside the JSON object.';
+      const parts = filePart ? [filePart, { text: promptText }] : [{ text: promptText }];
+
+      const model = (geminiModelInput && geminiModelInput.value.trim()) || GEMINI_MODEL_DEFAULT;
+      const response = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(geminiKey)}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ contents: [{ role: 'user', parts }] })
+        }
+      );
+      const data = await response.json();
+      if (data.error) {
+        const msg = data.error.message || 'Gemini API error';
+        if (response.status === 404 || /not found|not supported/i.test(msg)) {
+          throw new Error('Model "' + model + '" isn\'t available. Update the Gemini model field in API settings (Google retires model names over time) — check ai.google.dev/gemini-api/docs/models for a current one.');
+        }
+        throw new Error(msg);
+      }
+      const candidate = (data.candidates && data.candidates[0]) || null;
+      const raw = candidate && candidate.content && candidate.content.parts
+        ? candidate.content.parts.map((p) => p.text || '').join('').trim()
+        : '';
+      if (!raw) throw new Error('Empty response from Gemini — try again.');
+      const cleaned = raw.replace(/```json|```/g, '').trim();
+      let parsed;
+      try { parsed = JSON.parse(cleaned); } catch (e) { throw new Error('Could not read the response.'); }
+      const fields = (parsed.fields && typeof parsed.fields === 'object') ? parsed.fields : {};
+      const questions = Array.isArray(parsed.questions) ? parsed.questions : [];
+
+      let filledCount = 0;
+      Object.keys(DOCFILL_FIELD_MAP).forEach((key) => {
+        let value = fields[key];
+        if (value){
+          if (DOCFILL_DATE_FIELDS_SLASH.includes(key)) value = normalizeDateSlash(value);
+          if (DOCFILL_DATE_FIELDS_ISO.includes(key)) value = normalizeDateISO(value);
+          const el = document.getElementById(DOCFILL_FIELD_MAP[key]);
+          if (el){ el.value = value; filledCount++; }
+        }
+      });
+      selectThreeYearsOrMore();
+
+      if (questions.length){
+        docfillQuestions.innerHTML = '<strong>Please check before downloading:</strong>' +
+          questions.map(q => '<div>• ' + q.replace(/</g,'&lt;') + '</div>').join('');
+        docfillQuestions.style.display = 'block';
+      }
+
+      setDocfillStatus('✓ Filled ' + filledCount + ' field' + (filledCount === 1 ? '' : 's') + ' — review before downloading.');
+      docfillPendingFile = null;
+      docfillFile.value = '';
+    } catch (err){
+      setDocfillStatus('✕ ' + err.message, true);
+    } finally {
+      docfillBtn.disabled = false;
+    }
+  }
+
+  // ---- Auto-fill: Chassis/VIN lookup ----
+  const lookupBtn = document.getElementById('lookupBtn');
+  const lookupInput = document.getElementById('chassisLookup');
+  const lookupStatus = document.getElementById('lookupStatus');
+
+  async function lookupVehicle(chassisNumber){
+    const endpoint = document.getElementById('apiEndpoint').value.trim();
+    const apiKey = document.getElementById('apiKey').value.trim();
+
+    // ---------------------------------------------------------------
+    // PLUG YOUR REAL API IN HERE.
+    // Expected JSON response shape: { make, model, year }
+    // ---------------------------------------------------------------
+    if (!endpoint) {
+      throw new Error('No API endpoint configured — see API settings.');
+    }
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(apiKey ? { 'Authorization': `Bearer ${apiKey}` } : {})
+      },
+      body: JSON.stringify({ chassis: chassisNumber })
+    });
+    if (!res.ok) throw new Error('Lookup failed: ' + res.status);
+    return await res.json();
+  }
+
+  lookupBtn.addEventListener('click', async () => {
+    const chassisNumber = lookupInput.value.trim();
+    lookupStatus.textContent = '';
+    lookupStatus.style.color = 'var(--muted)';
+    if (!chassisNumber) {
+      lookupStatus.textContent = 'Enter a chassis / VIN number first.';
+      lookupStatus.style.color = '#A13D2B';
+      return;
+    }
+    lookupBtn.disabled = true;
+    lookupStatus.textContent = 'Looking up vehicle…';
+    try {
+      const data = await lookupVehicle(chassisNumber);
+      document.getElementById('make').value = data.make || '';
+      document.getElementById('model').value = data.model || '';
+      document.getElementById('year').value = data.year || '';
+      document.getElementById('chassis').value = chassisNumber;
+      lookupStatus.textContent = '✓ Vehicle details filled — verify before downloading.';
+      lookupStatus.style.color = '#3E6B4F';
+    } catch (err) {
+      lookupStatus.textContent = '✕ ' + err.message;
+      lookupStatus.style.color = '#A13D2B';
+    } finally {
+      lookupBtn.disabled = false;
+    }
+  });
+
+  // ---- Saved Declarations: keep every downloaded PDF in this browser, nothing auto-removed ----
+  const SAVED_KEY = 'noClaimSavedDeclarations';
+  const SAVED_MAX = 30; // oldest drop off only if storage space runs out, not on a schedule
+  const savedList = document.getElementById('savedList');
+  const savedClearBtn = document.getElementById('savedClearBtn');
+
+  function loadSavedDeclarations(){
+    try {
+      return JSON.parse(localStorage.getItem(SAVED_KEY) || '[]');
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function persistSavedDeclarations(list){
+    localStorage.setItem(SAVED_KEY, JSON.stringify(list));
+  }
+
+  function renderSavedDeclarations(){
+    const list = loadSavedDeclarations();
+    savedList.innerHTML = '';
+    if (list.length === 0){
+      savedList.innerHTML = '<div class="saved-empty">No declarations saved yet.</div>';
+      return;
+    }
+    // newest first
+    list.slice().reverse().forEach((rec) => {
+      const item = document.createElement('div');
+      item.className = 'saved-item';
+      item.innerHTML =
+        '<div class="saved-item-info">' +
+          '<div class="saved-item-name"></div>' +
+          '<div class="saved-item-date"></div>' +
+        '</div>' +
+        '<button type="button" class="saved-item-open">Open</button>';
+      item.querySelector('.saved-item-name').textContent = rec.name || 'No Claim Declaration';
+      item.querySelector('.saved-item-date').textContent = rec.savedAt;
+      item.querySelector('.saved-item-open').addEventListener('click', () => {
+        const a = document.createElement('a');
+        a.href = rec.dataUri;
+        a.download = rec.filename || 'No_Claim_Declaration.pdf';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+      });
+      savedList.appendChild(item);
+    });
+  }
+
+  function saveDeclarationRecord(dataUri){
+    const insuredName = document.getElementById('insuredName').value.trim();
+    const chassis = document.getElementById('chassis').value.trim();
+    const now = new Date();
+    const label = [insuredName, chassis].filter(Boolean).join(' — ') || 'No Claim Declaration';
+    const record = {
+      name: label,
+      filename: 'No_Claim_Declaration_' + now.toISOString().slice(0, 10) + '.pdf',
+      savedAt: now.toLocaleString(),
+      dataUri: dataUri
+    };
+
+    let list = loadSavedDeclarations();
+    list.push(record);
+
+    // Only trim if we actually run out of browser storage space — not on a fixed schedule.
+    while (list.length > 0){
+      try {
+        persistSavedDeclarations(list);
+        break;
+      } catch (e) {
+        if (list.length <= 1) { list = []; break; }
+        list.shift(); // drop the oldest saved copy and retry
+      }
+    }
+    renderSavedDeclarations();
+  }
+
+  savedClearBtn.addEventListener('click', () => {
+    if (!confirm('Remove all saved declarations from this browser? This cannot be undone.')) return;
+    localStorage.removeItem(SAVED_KEY);
+    renderSavedDeclarations();
+  });
+
+  renderSavedDeclarations();
+
+  // ---- Download as a 1-PAGE PDF: page 1, the filled No Claim Declaration form ----
+  const downloadBtn = document.getElementById('downloadBtn');
+  const downloadStatus = document.getElementById('downloadStatus');
+
+  async function snapshotSheet(el){
+    // html2canvas measures the element's position relative to the current
+    // scroll offset. If the user has scrolled the page before clicking
+    // Download, the capture rectangle drifts and the sheet gets cropped
+    // (text cut in half top/bottom). Locking scrollX/scrollY to the
+    // element's own top-left, and telling html2canvas the true unscrolled
+    // window size, makes the capture independent of scroll position.
+    return html2canvas(el, {
+      scale: 2,
+      useCORS: true,
+      backgroundColor: '#ffffff',
+      scrollX: 0,
+      scrollY: -window.scrollY,
+      windowWidth: document.documentElement.scrollWidth,
+      windowHeight: document.documentElement.scrollHeight,
+      width: el.scrollWidth,
+      height: el.scrollHeight
+    });
+  }
+
+  downloadBtn.addEventListener('click', async () => {
+    const el1 = document.getElementById('printArea');
+    const bookWrapForDownload = document.getElementById('bookWrap');
+    // Page 1 must be captured face-on (not mid rotateY), so if page 2 is
+    // currently showing, briefly flip back to page 1 for the snapshot,
+    // then restore whichever page was showing before we started.
+    const wasFlipped = bookWrapForDownload && bookWrapForDownload.classList.contains('flipped');
+    if (bookWrapForDownload) bookWrapForDownload.classList.add('no-anim');
+
+    downloadBtn.disabled = true;
+    downloadStatus.textContent = 'Generating PDF…';
+
+    try {
+      // Make sure fonts (incl. the signature cursive font) have finished
+      // loading before we snapshot — capturing mid-load is a common cause
+      // of text rendering with the wrong metrics (letters clipped top/bottom).
+      if (document.fonts && document.fonts.ready) {
+        await document.fonts.ready;
+      }
+
+      if (bookWrapForDownload) bookWrapForDownload.classList.remove('flipped');
+      await new Promise(requestAnimationFrame);
+      const canvas1 = await snapshotSheet(el1);
+
+      // Page width fixed to A4 width (210mm); height follows the
+      // snapshot's own aspect ratio, so page 1 always lands on
+      // exactly one page, however tall it is.
+      const pageWidth = 210;
+      const page1Height = Math.ceil((canvas1.height * pageWidth) / canvas1.width);
+
+      const { jsPDF } = window.jspdf;
+      const pdf = new jsPDF({
+        unit: 'mm',
+        format: [pageWidth, page1Height],
+        orientation: page1Height >= pageWidth ? 'portrait' : 'landscape'
+      });
+      pdf.addImage(canvas1.toDataURL('image/jpeg', 0.98), 'JPEG', 0, 0, pageWidth, page1Height);
+
+      pdf.save('No_Claim_Declaration.pdf');
+
+      // Keep a copy in this browser's Saved Declarations list too.
+      try {
+        saveDeclarationRecord(pdf.output('datauristring'));
+      } catch (saveErr) {
+        // Download already succeeded; saving a local copy is best-effort.
+      }
+
+      downloadStatus.textContent = '✓ Downloaded and saved.';
+    } catch (err) {
+      downloadStatus.textContent = '✕ Could not generate PDF.';
+    } finally {
+      if (bookWrapForDownload) {
+        bookWrapForDownload.classList.toggle('flipped', wasFlipped);
+        bookWrapForDownload.classList.remove('no-anim');
+      }
+      downloadBtn.disabled = false;
+    }
+  });
+
+</script>
+
+</body>
+</html>
